@@ -1,45 +1,36 @@
-( function( $ ) {
+/* global invscrolltotopoptions */
+jQuery( document ).ready( function( $ ) {
+    'use strict';
 
-    $.fn.scrollToTop = function() {
+    var options = invscrolltotopoptions;
+    var reducedMotion = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+    var visible = false;
 
-        var scrollButton = $( this );
+    /* Values are set as properties, never as part of an HTML string */
+    var $button = $( '<button type="button" id="scroll-to-top" class="scroll-to-top-button"></button>' )
+        .addClass( options.alignment === 'right' ? 'right' : 'left' )
+        .attr( 'aria-label', options.label )
+        .css( { background: options.background_color, color: options.icon_color } )
+        .hide()
+        .appendTo( 'body' );
 
-        /* Hide Button by default */
-        scrollButton.hide();
+    /* Show button on scroll down, animate only when the state changes */
+    function toggleButton() {
+        var show = $( window ).scrollTop() > 150;
 
-        /* Show Button on scroll down */
-        var showButton = function() {
-
-            var window_top = $( window ).scrollTop();
-
-            if ( window_top > 150 ) {
-                scrollButton.fadeIn( 200 );
-            } else {
-                scrollButton.fadeOut( 200 );
-            }
+        if ( show === visible ) {
+            return;
         }
 
-        showButton();
-        $( window ).on( 'scroll', showButton );
+        visible = show;
+        $button.stop( true, true )[ show ? 'fadeIn' : 'fadeOut' ]( reducedMotion ? 0 : 200 );
+    }
 
-        /* Scroll back to top when element is clicked */
-        scrollButton.on( 'click', function () {
-            $( 'html, body' ).animate( { scrollTop: 0 }, 300 );
-            return false;
-        } );
+    toggleButton();
+    $( window ).on( 'scroll', toggleButton );
 
-    };
-
-
-
-} ( jQuery ) );
-
-
-jQuery(document).ready( function($) {
-
-    /* Add Button to HTML DOM */
-    $( 'body' ).append( '<button id=\"scroll-to-top\" class=\"scroll-to-top-button '+invscrolltotopoptions.alignment+'\" style="background: '+invscrolltotopoptions.background_color+'; color: '+invscrolltotopoptions.icon_color+';'+invscrolltotopoptions.alignment+ '"></button>' );
-
-    /* Add Scroll To Top Functionality */
-    $( '#scroll-to-top' ).scrollToTop();
+    /* Scroll back to top when the button is clicked */
+    $button.on( 'click', function() {
+        $( 'html, body' ).animate( { scrollTop: 0 }, reducedMotion ? 0 : 300 );
+    } );
 } );

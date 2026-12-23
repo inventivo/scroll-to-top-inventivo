@@ -3,13 +3,13 @@ Contributors: inventivogermany
 Plugin Name:  Scroll to top | inventivo
 Plugin URI:   https://www.inventivo.de/webseiten/wordpress-plugins
 Description:  Display scroll to top button at page bottom
-Version:      1.0.7
+Version:      1.0.8
 Author:       Nils Harder
 Author URI:   https://www.inventivo.de
 Tags: scroll to top, back to top, scroll, button
 Requires at least: 5.0
 Requires PHP: 7.4
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 Text Domain: inventivo-scroll-to-top
 Domain Path: /languages
 License:      GPL2
@@ -35,7 +35,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Version of the plugin
-define('INVENTIVO_SCROLL_TO_TOP_CURRENT_VERSION', '1.0.7');
+define('INVENTIVO_SCROLL_TO_TOP_CURRENT_VERSION', '1.0.8');
 
 add_action('wp_enqueue_scripts', array('InventivoScrollToTopSettingsPage','inventivo_scroll_to_top_js' ));
 add_action('wp_enqueue_scripts', array('InventivoScrollToTopSettingsPage','inventivo_scroll_to_top_publiccss' ));
@@ -75,7 +75,7 @@ class InventivoScrollToTopSettingsPage
 		// This page will be under "Settings"
 		add_options_page(
 			'Settings Admin',
-			esc_html__('Scroll top top | inventivo', 'inventivo-scroll-to-top'),
+			esc_html__('Scroll to top | inventivo', 'inventivo-scroll-to-top'),
 			'manage_options',
 			'inventivo_scroll_to_top_setting_admin',
 			array( $this, 'create_admin_page' )
@@ -135,9 +135,9 @@ class InventivoScrollToTopSettingsPage
 	// Add public styles
 	public static function inventivo_scroll_to_top_publiccss()
 	{
-		wp_register_style('inventivo-scroll-to-top-publiccss', plugins_url('/public/css/scroll-to-top.css', __FILE__));
+		wp_register_style('inventivo-scroll-to-top-publiccss', plugins_url('/public/css/scroll-to-top.css', __FILE__), array(), INVENTIVO_SCROLL_TO_TOP_CURRENT_VERSION);
 		wp_enqueue_style('inventivo-scroll-to-top-publiccss');
-		wp_register_style('inventivo-scroll-to-top-genericons', plugins_url('/public/css/genericons.css', __FILE__));
+		wp_register_style('inventivo-scroll-to-top-genericons', plugins_url('/public/css/genericons.css', __FILE__), array(), INVENTIVO_SCROLL_TO_TOP_CURRENT_VERSION);
 		wp_enqueue_style('inventivo-scroll-to-top-genericons');
 	}
 
@@ -146,25 +146,11 @@ class InventivoScrollToTopSettingsPage
 	{
 		$options = wp_parse_args( self::get_options_array('inventivo_scroll_to_top_option_name'), self::get_default_options() );
 
-		switch($options['alignment']) {
-			case 'left':
-				$alignment = 'left';
-				break;
-			case 'right':
-				$alignment = 'right';
-				break;
-			default:
-				$alignment = 'left';
-				break;
-		}
+		wp_register_script('inventivo-scroll-to-top', plugins_url('/public/js/scroll-to-top.js', __FILE__), array( 'jquery' ), INVENTIVO_SCROLL_TO_TOP_CURRENT_VERSION, true);
 
-		wp_register_script('inventivo-scroll-to-top', plugins_url('/public/js/scroll-to-top.js', __FILE__), array( 'jquery' ), '1.0', true);
-
-		$invscrolltotopoptions = array(
-			'background_color' => esc_attr($options['background_color']),
-			'icon_color' => esc_attr($options['icon_color']),
-			'alignment' => $alignment
-		);
+		// Sanitized again on output, because older versions stored values unchecked.
+		$invscrolltotopoptions          = self::sanitize_options( $options );
+		$invscrolltotopoptions['label'] = __( 'Scroll to top', 'inventivo-scroll-to-top' );
 		wp_localize_script('inventivo-scroll-to-top', 'invscrolltotopoptions', $invscrolltotopoptions);
 
 		// Enqueued script with localized data.
@@ -215,19 +201,49 @@ class InventivoScrollToTopSettingsPage
 		);
 	}
 
+	/**
+	 * Accepts a single CSS value such as a color, a length, var() or a gradient.
+	 *
+	 * The script assigns it to one style property, so it cannot add further
+	 * rules. Quotes, backslashes and url() are rejected, so nothing is loaded.
+	 */
+	public static function sanitize_css_value( $value, $default )
+	{
+		$value = is_scalar( $value ) ? (string) $value : '';
+		$value = trim( preg_replace( '/\s*(!\s*important)?\s*;?\s*$/i', '', $value ) );
+
+		if ( preg_match( '/^[a-z0-9#.,%()\/\s_*+-]*$/iD', $value ) && ! preg_match( '/(url|src|image|element)\s*\(/i', $value ) ) {
+			return $value;
+		}
+
+		return $default;
+	}
+
+	/**
+	 * Sanitizes all known options. Used when saving and again on output.
+	 */
+	public static function sanitize_options( $input )
+	{
+		$input     = is_array( $input ) ? $input : array();
+		$defaults  = self::get_default_options();
+		$sanitized = array();
+
+		foreach ( array( 'background_color', 'icon_color' ) as $key ) {
+			if ( isset( $input[ $key ] ) ) {
+				$sanitized[ $key ] = self::sanitize_css_value( sanitize_text_field( $input[ $key ] ), $defaults[ $key ] );
+			}
+		}
+
+		if ( isset( $input['alignment'] ) ) {
+			$sanitized['alignment'] = 'right' === $input['alignment'] ? 'right' : 'left';
+		}
+
+		return $sanitized;
+	}
+
 	public function sanitize( $input )
 	{
-		$newInput = array();
-		if(isset($input['background_color']) )
-			$newInput['background_color'] = sanitize_text_field($input['background_color']);
-
-		if(isset($input['icon_color']) )
-			$newInput['icon_color'] = sanitize_text_field($input['icon_color']);
-
-		if(isset($input['alignment']) )
-			$newInput['alignment'] = sanitize_text_field($input['alignment']);
-
-		return $newInput;
+		return self::sanitize_options( $input );
 	}
 
 	public function print_section_info()
@@ -277,11 +293,11 @@ class InventivoScrollToTopSettingsPage
 			return;
 		}
 
-		echo '<div class="notice notice-success is-dismissible">
+		echo '<div class="notice notice-success">
             <div class="hreflang-x-default-tag-for-wpml-inventivo-wrapper">
                 <div class="hreflang-x-default-tag-for-wpml-inventivo-element">
                     <a href="https://www.inventivo.de/webseiten/wordpress-plugins" target="_blank">
-                        <img src="' . esc_url( plugins_url( 'admin/images/icon-256x256-1.png', __FILE__ ) ) . '" />
+                        <img src="' . esc_url( plugins_url( 'admin/images/icon-256x256-1.png', __FILE__ ) ) . '" alt="inventivo" />
                     </a>
                 </div>
                 <div class="hreflang-x-default-tag-for-wpml-inventivo-element">
@@ -294,7 +310,7 @@ class InventivoScrollToTopSettingsPage
                         See all our plugins
                         </a>
                         <br /><br />
-                        <a href="' . esc_url( wp_nonce_url( add_query_arg( 'inv-notice-dismissed', '1' ), 'inv_notice_dismiss' ) ) . '" style="color: #AAAAAA;">Dismiss</a>
+                        <a href="' . esc_url( wp_nonce_url( add_query_arg( 'inv-notice-dismissed', '1' ), 'inv_notice_dismiss' ) ) . '">Dismiss</a>
                     </p>
                 </div>
             </div>
